@@ -1,4 +1,4 @@
-# AoC-2024
+# AoC-2026
 
 - Using TS
 - Solutions in /days and uses the bun setup below
