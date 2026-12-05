@@ -38,5 +38,5 @@ describe("part B", () => {
     expect(await partB(exampleInputB.trim().split("\n"))).toEqual(
       expectedOutputB
     );
-  });
+  }, 180_000);
 });

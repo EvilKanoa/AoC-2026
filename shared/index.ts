@@ -15,6 +15,7 @@ export * from "./heap";
 export * from "./error";
 export * from "./group-by";
 export * from "./find-from";
+export * from "./parallel";
 
 export type Solver = (lines: string[]) => Promise<number> | number;
 

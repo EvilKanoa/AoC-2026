@@ -1,4 +1,4 @@
-import type { Solver } from "shared";
+import { parallel, type Solver } from "shared";
 
 // \--- Day 4: Perilous Pier ---
 // -----------------------------
@@ -45,11 +45,11 @@ import type { Solver } from "shared";
 
 type Color = "r" | "o" | "y" | "g" | "b" | "v";
 type BarcodePart = Color | "?";
-type Barcode = BarcodePart[];
+export type Barcode = BarcodePart[];
 
 const parseBarcode = (line: string) => line.split("") as Barcode;
 
-const permute = (code: Barcode): string[] => {
+export const permute = (code: Barcode): string[] => {
   let permutations = [""];
   for (let i = 0; i < code.length; i++) {
     const nextPermutations = [];
@@ -65,7 +65,7 @@ const permute = (code: Barcode): string[] => {
   return permutations;
 };
 
-const test = (code: Barcode, qualified: string): boolean => {
+export const test = (code: Barcode, qualified: string): boolean => {
   for (let i = 0; i < code.length; i++) {
     if (code[i] === "?" || code[i] === qualified[i % qualified.length])
       continue;
@@ -78,30 +78,46 @@ const shortest = (code: Barcode) => {
   const needles = new Set<string>();
   for (let i = 1; i <= code.length; i++) {
     for (let start = 0; start + i <= code.length; start++) {
-      needles.add(code.slice(start, start + i).join(""));
-    }
-  }
-  const sorted = [...needles].sort((a, b) => a.length - b.length);
-  for (let i = 0; i < sorted.length; i++) {
-    const needle = sorted[i];
-    console.log(`testing needle ${i + 1} of ${sorted.length}`);
-    const start = performance.now();
-    const permutations = permute(needle.split("") as Barcode);
-    const t1 = performance.now();
-    for (const permutation of permutations) {
-      if (test(code, permutation)) {
-        return permutation.length;
+      const needle = code.slice(start, start + i).join("");
+      if (needles.has(needle)) {
+        continue;
+      }
+      needles.add(needle);
+      console.log(`permuting (length ${needle.length}, ${i}) ${needle}...`);
+      const permutations = permute(needle.split("") as Barcode);
+      console.log(`got ${permutations.length} permutations`);
+      for (const permutation of permutations) {
+        if (test(code, permutation)) {
+          return permutation.length;
+        }
       }
     }
-    const duration = performance.now() - start;
-    const wildcardCount = needle.split("").filter((c) => c === "?").length;
-    console.log(
-      `took ${duration}ms for ${wildcardCount} wildcards, rate of ${
-        duration / wildcardCount
-      }ms / wildcard, ${
-        ((t1 - start) * 100) / duration
-      }% of duration in permute`
+  }
+  throw "no permutation found!";
+};
+
+const shortestConcurrent = async (code: Barcode) => {
+  const needles = new Set<string>();
+  for (let i = 1; i <= code.length; i++) {
+    const inputs = [];
+    for (let start = 0; start + i <= code.length; start++) {
+      const needle = code.slice(start, start + i).join("");
+      if (needles.has(needle)) {
+        continue;
+      }
+      needles.add(needle);
+      inputs.push([code, needle]);
+    }
+
+    const results = await parallel(
+      inputs,
+      new URL("solveWorker.ts", import.meta.url).href
     );
+    for (const result of results) {
+      if (result.status === "fulfilled" && result.value === true) {
+        return i;
+      }
+    }
   }
   throw "no permutation found!";
 };
@@ -113,4 +129,4 @@ export const partA: Solver = (lines: string[]) =>
     .reduce((a, b) => a + b);
 
 export const partB: Solver = (lines: string[]) =>
-  shortest(parseBarcode(lines.join("")));
+  shortestConcurrent(parseBarcode(lines.join("")));
