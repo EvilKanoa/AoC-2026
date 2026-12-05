@@ -164,6 +164,31 @@ export const partA: Solver = (lines: string[]) => {
   return sequences.map((s) => parseInt(s.state, 10)).reduce((a, b) => a + b);
 };
 
-export const partB: Solver = (lines: string[]) => {
-  return 0;
+const simulate = (buttons: Operation[]) => {
+  // need exit condition!
+  // - if an op does nothing (result is more than four digits), that seq + op combo ends.
+  // - if the state after an op is already seen, that seq + op combo ends.
+  // so:
+  // - need to track results for each iteration, only add if state not already seen
+  // - also track sequence by steps still?
+
+  const seen: Record<string, Operation[]> = {};
+  const queue: Sequence[] = [{ ops: [], state: "0" }];
+  while (queue.length) {
+    const next = queue.shift()!;
+    if (next.state in seen) continue;
+    seen[next.state] = next.ops;
+
+    for (const button of buttons) {
+      const applied = execute(next.state, button);
+      if (applied === next.state || applied.length > 4) continue;
+      queue.push({ ops: [...next.ops, button], state: applied });
+    }
+  }
+  return seen;
 };
+
+export const partB: Solver = (lines: string[]) =>
+  Object.keys(simulate(parseButtons(lines)))
+    .map((n) => parseInt(n, 10))
+    .reduce((a, b) => a + b);
