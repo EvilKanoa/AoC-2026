@@ -1,0 +1,42 @@
+import { describe, expect, it } from "bun:test";
+import { partA, partB } from "./solve";
+
+const exampleInput = `rgbrgbrgbr
+?rv
+o??v???y
+??bg?v??
+??b?????
+???`;
+const exampleInputB = `rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r
+`;
+const expectedOutputA = 16;
+const expectedOutputB = 16;
+
+describe("part A", () => {
+  it("should pass", async () => {
+    expect(await partA(exampleInput.trim().split("\n"))).toEqual(
+      expectedOutputA
+    );
+  });
+});
+
+describe("part B", () => {
+  it("should pass", async () => {
+    expect(await partB(exampleInputB.trim().split("\n"))).toEqual(
+      expectedOutputB
+    );
+  });
+});
