@@ -83,9 +83,7 @@ const shortest = (code: Barcode) => {
         continue;
       }
       needles.add(needle);
-      console.log(`permuting (length ${needle.length}, ${i}) ${needle}...`);
       const permutations = permute(needle.split("") as Barcode);
-      console.log(`got ${permutations.length} permutations`);
       for (const permutation of permutations) {
         if (test(code, permutation)) {
           return permutation.length;
@@ -128,5 +126,67 @@ export const partA: Solver = (lines: string[]) =>
     .map(shortest)
     .reduce((a, b) => a + b);
 
-export const partB: Solver = (lines: string[]) =>
-  shortestConcurrent(parseBarcode(lines.join("")));
+const smartTest = (
+  code: Barcode,
+  needle: string,
+  needleLength: number
+): boolean => {
+  for (let i = 0; i < code.length; i++) {
+    const needleIdx = i % needleLength;
+    if (
+      code[i] === "?" ||
+      needleIdx >= needle.length ||
+      code[i] === needle[needleIdx]
+    )
+      continue;
+    return false;
+  }
+
+  return true;
+};
+
+export const permuteAndTest = (code: Barcode, needle: string): string[] => {
+  let permutations = [""];
+  for (let i = 0; i < needle.length; i++) {
+    const nextPermutations = [];
+    for (const color of needle[i] === "?"
+      ? ["r", "o", "y", "g", "b", "v"]
+      : needle[i]) {
+      for (const permutation of permutations) {
+        const testPermutation = `${permutation}${color}`;
+
+        if (smartTest(code, testPermutation, needle.length)) {
+          nextPermutations.push(testPermutation);
+        }
+      }
+    }
+    permutations = nextPermutations;
+  }
+  return permutations;
+};
+
+export const partB: Solver = (lines: string[]) => {
+  // return shortestConcurrent(parseBarcode(lines.join("")));
+  const code = parseBarcode(lines.join(""));
+
+  const needles = new Set<string>();
+  for (let i = 1; i <= code.length; i++) {
+    console.log('testing needles of length', i)
+    for (let start = 0; start + i <= code.length; start++) {
+      const needle = code.slice(start, start + i).join("");
+      if (needles.has(needle)) {
+        continue;
+      }
+      needles.add(needle);
+
+      const permutations = permuteAndTest(code, needle);
+      for (const permutation of permutations) {
+        if (test(code, permutation)) {
+          return permutation.length;
+        }
+      }
+    }
+  }
+
+  return 0;
+};
