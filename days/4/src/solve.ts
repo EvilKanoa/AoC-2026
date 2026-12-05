@@ -128,17 +128,19 @@ export const partA: Solver = (lines: string[]) =>
 
 const smartTest = (
   code: Barcode,
-  needle: string,
-  needleLength: number
+  permutation: string,
+  needle: string
 ): boolean => {
   for (let i = 0; i < code.length; i++) {
-    const needleIdx = i % needleLength;
+    const needleIdx = i % needle.length;
     if (
       code[i] === "?" ||
-      needleIdx >= needle.length ||
-      code[i] === needle[needleIdx]
+      (needleIdx >= permutation.length &&
+        (needle[needleIdx] === "?" || needle[needleIdx] === code[i])) ||
+      (needleIdx < permutation.length && code[i] === permutation[needleIdx])
     )
       continue;
+
     return false;
   }
 
@@ -148,6 +150,11 @@ const smartTest = (
 export const permuteAndTest = (code: Barcode, needle: string): string[] => {
   let permutations = [""];
   for (let i = 0; i < needle.length; i++) {
+    if (needle[i] !== "?") {
+      permutations = permutations.map((p) => `${p}${needle[i]}`);
+      continue;
+    }
+
     const nextPermutations = [];
     for (const color of needle[i] === "?"
       ? ["r", "o", "y", "g", "b", "v"]
@@ -155,7 +162,7 @@ export const permuteAndTest = (code: Barcode, needle: string): string[] => {
       for (const permutation of permutations) {
         const testPermutation = `${permutation}${color}`;
 
-        if (smartTest(code, testPermutation, needle.length)) {
+        if (smartTest(code, testPermutation, needle)) {
           nextPermutations.push(testPermutation);
         }
       }
@@ -166,12 +173,11 @@ export const permuteAndTest = (code: Barcode, needle: string): string[] => {
 };
 
 export const partB: Solver = (lines: string[]) => {
-  // return shortestConcurrent(parseBarcode(lines.join("")));
   const code = parseBarcode(lines.join(""));
 
-  const needles = new Set<string>();
-  for (let i = 1; i <= code.length; i++) {
-    console.log('testing needles of length', i)
+  for (let i = 1100; i <= code.length; i++) {
+    console.log("testing needles of length", i);
+    const needles = new Set<string>();
     for (let start = 0; start + i <= code.length; start++) {
       const needle = code.slice(start, start + i).join("");
       if (needles.has(needle)) {
