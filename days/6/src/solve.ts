@@ -2,9 +2,10 @@ import {
   flipAroundX,
   flipAroundY,
   GridCell,
-  keyBy,
+  permute,
   rotateRight,
   SparseGrid,
+  TransformFn,
   translate,
   type Solver,
   type Tuple,
@@ -348,36 +349,43 @@ export const partB = (
       [false, true],
       [true, true],
     ] as const) {
-      const g = grid.clone();
-      if (flip[0]) g.transformBy(flipAroundX(startPositions[0]));
-      if (flip[1]) g.transformBy(flipAroundY(startPositions[0]));
+      const ops: TransformFn[] = [];
+      if (flip[0]) ops.push(flipAroundX(startPositions[0]));
+      if (flip[1]) ops.push(flipAroundY(startPositions[0]));
       for (let i = 0; i < rotation; i++) {
-        g.transformBy(rotateRight(startPositions[0]));
+        ops.push(rotateRight(startPositions[0]));
       }
-      const [test1, test2] = g.sparseCells().reduce(
-        (acc, n) => {
-          if (n.value !== None && n.value.id <= 3 && n.value.id > 1) {
-            acc[n.value.id - 2] = n as GridCell<Node>;
-          }
-          return acc;
-        },
-        [null, null] as unknown as Tuple<GridCell<Node>>,
-      );
-      if (
-        test1.x === startPositions[1][0] &&
-        test1.y === startPositions[1][1] &&
-        test2.x === startPositions[2][0] &&
-        test2.y === startPositions[2][1]
-      ) {
-        console.log("FOUND!!!");
-        console.log(g.toString());
-        console.log({ rotation, flip });
 
-        const target = g
-          .sparseCells()
-          .find((n) => n.value !== None && n.value.id === targetId)!;
+      const orderings = permute(ops);
+      for (const order of orderings) {
+        const g = grid.clone();
+        order.forEach((op) => g.transformBy(op));
 
-        return `${target.x},${target.y}`;
+        const [test1, test2] = g.sparseCells().reduce(
+          (acc, n) => {
+            if (n.value !== None && n.value.id <= 3 && n.value.id > 1) {
+              acc[n.value.id - 2] = n as GridCell<Node>;
+            }
+            return acc;
+          },
+          [null, null] as unknown as Tuple<GridCell<Node>>,
+        );
+        if (
+          test1.x === startPositions[1][0] &&
+          test1.y === startPositions[1][1] &&
+          test2.x === startPositions[2][0] &&
+          test2.y === startPositions[2][1]
+        ) {
+          console.log("FOUND!!!");
+          console.log(g.toString());
+          console.log({ rotation, flip });
+
+          const target = g
+            .sparseCells()
+            .find((n) => n.value !== None && n.value.id === targetId)!;
+
+          return `${target.x},${target.y}`;
+        }
       }
     }
   }
