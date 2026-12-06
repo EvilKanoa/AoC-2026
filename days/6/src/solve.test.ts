@@ -9,7 +9,7 @@ const exampleInput = `7-8
 3-1
 8-3`;
 const expectedOutputA = 6;
-const expectedOutputB = 0;
+const expectedOutputB = '12,22';
 
 describe("part A", () => {
   it("should pass", async () => {

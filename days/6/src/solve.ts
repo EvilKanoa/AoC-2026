@@ -92,14 +92,14 @@ export const partA: Solver = (lines: string[]) => {
   return graph.values().next().value!.id;
 };
 
-export const partB = ((
+export const partB = (
   lines: string[],
   startPositions: Tuple3<Tuple<number>> = [
     [47, 30],
     [29, 59],
     [56, 35],
   ],
-  targetId = 2026
+  targetId = 2026,
 ) => {
-  return 0;
-}) satisfies Solver;
+  return "";
+};
