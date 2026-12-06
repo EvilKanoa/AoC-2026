@@ -14,15 +14,23 @@ const expectedOutputB = 0;
 describe("part A", () => {
   it("should pass", async () => {
     expect(await partA(exampleInput.trim().split("\n"))).toEqual(
-      expectedOutputA
+      expectedOutputA,
     );
   });
 });
 
 describe("part B", () => {
   it("should pass", async () => {
-    expect(await partB(exampleInput.trim().split("\n"))).toEqual(
-      expectedOutputB
-    );
+    expect(
+      await partB(
+        exampleInput.trim().split("\n"),
+        [
+          [11, 20],
+          [10, 22],
+          [12, 20],
+        ],
+        7,
+      ),
+    ).toEqual(expectedOutputB);
   });
 });

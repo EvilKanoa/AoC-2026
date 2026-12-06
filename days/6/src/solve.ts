@@ -1,4 +1,4 @@
-import type { Solver } from "shared";
+import type { Solver, Tuple, Tuple3 } from "shared";
 
 // \--- Day 6: Obscured Airfield ---
 // ---------------------------------
@@ -83,6 +83,7 @@ const parseGraph = (lines: string[]) =>
 
 export const partA: Solver = (lines: string[]) => {
   const graph = parseGraph(lines);
+  // just keep removing the outer ring until we're only left with one node
   while (graph.size > 1) {
     [...graph.values()]
       .filter((n) => n.edges.size < 4)
@@ -91,6 +92,14 @@ export const partA: Solver = (lines: string[]) => {
   return graph.values().next().value!.id;
 };
 
-export const partB: Solver = (lines: string[]) => {
+export const partB = ((
+  lines: string[],
+  startPositions: Tuple3<Tuple<number>> = [
+    [47, 30],
+    [29, 59],
+    [56, 35],
+  ],
+  targetId = 2026
+) => {
   return 0;
-};
+}) satisfies Solver;
