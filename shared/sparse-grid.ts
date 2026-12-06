@@ -18,6 +18,8 @@ export type DefaultFn<T> = (x: number, y: number, self: SparseGrid<T>) => T;
 
 export type ValueToStringFn<T> = (value: T) => string;
 
+export type TransformFn = (pos: Tuple<number>) => Tuple<number>;
+
 export interface GridCell<T> {
   value: T;
   x: number;
@@ -283,10 +285,7 @@ export class SparseGrid<T> {
     return cell;
   };
 
-  transformBy = (
-    transformFn: (pos: Tuple<number>) => Tuple<number>,
-    clone = false,
-  ) => {
+  transformBy = (transformFn: TransformFn, clone = false) => {
     const cells = this.sparseCells();
     const grid = clone
       ? new SparseGrid(
@@ -374,3 +373,52 @@ export class SparseGrid<T> {
     return otherMap.size === 0;
   };
 }
+
+export const translate =
+  (translation: Tuple<number>): TransformFn =>
+  (pos) => [pos[0] + translation[0], pos[1] + translation[1]];
+
+export const flipAroundY =
+  (origin: Tuple<number> = [0, 0]): TransformFn =>
+  (pos) => [origin[0] * 2 - pos[0], pos[1]];
+
+export const flipAroundX =
+  (origin: Tuple<number> = [0, 0]): TransformFn =>
+  (pos) => [pos[0], origin[1] * 2 - pos[1]];
+
+export const rotateRight =
+  (origin: Tuple<number> = [0, 0]): TransformFn =>
+  (pos) => [origin[0] + pos[1] - origin[1], origin[1] - pos[0] + origin[0]];
+
+export const rotateLeft =
+  (origin: Tuple<number> = [0, 0]): TransformFn =>
+  (pos) => [origin[0] - pos[1] + origin[1], origin[1] + pos[0] - origin[0]];
+
+/*
+    
+     |
+0----+
+(5, 2)
+->
+0
+|
+|
+|
+|
++-
+(2, -5)
+
+
+|
+|
+|
++--0
+(-3, 4)
+->
++---
+|
+|
+0
+(4, 3)
+
+*/

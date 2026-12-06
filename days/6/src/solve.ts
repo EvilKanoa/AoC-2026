@@ -1,6 +1,11 @@
 import {
+  flipAroundX,
+  flipAroundY,
+  GridCell,
   keyBy,
+  rotateRight,
   SparseGrid,
+  translate,
   type Solver,
   type Tuple,
   type Tuple3,
@@ -323,8 +328,59 @@ export const partB = (
 
   // NOW: use known points to solve grid
   // 1. use node ID 1 position to find translation
-  // 2. use node ID 2 position to find reflection
-  // 3. use node ID 3 position to find rotation
+  // 2. then just test every possible rotate and flip
 
-  return "";
+  // 1. translation
+  const node1 = grid
+    .sparseCells()
+    .find((c) => c.value !== None && c.value.id === 1)!;
+  const translation: Tuple<number> = [
+    startPositions[0][0] - node1.x,
+    startPositions[0][1] - node1.y,
+  ];
+  grid.transformBy(translate(translation));
+
+  // 2. test em
+  for (const rotation of [0, 1, 2, 3]) {
+    for (const flip of [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ] as const) {
+      const g = grid.clone();
+      if (flip[0]) g.transformBy(flipAroundX(startPositions[0]));
+      if (flip[1]) g.transformBy(flipAroundY(startPositions[0]));
+      for (let i = 0; i < rotation; i++) {
+        g.transformBy(rotateRight(startPositions[0]));
+      }
+      const [test1, test2] = g.sparseCells().reduce(
+        (acc, n) => {
+          if (n.value !== None && n.value.id <= 3 && n.value.id > 1) {
+            acc[n.value.id - 2] = n as GridCell<Node>;
+          }
+          return acc;
+        },
+        [null, null] as unknown as Tuple<GridCell<Node>>,
+      );
+      if (
+        test1.x === startPositions[1][0] &&
+        test1.y === startPositions[1][1] &&
+        test2.x === startPositions[2][0] &&
+        test2.y === startPositions[2][1]
+      ) {
+        console.log("FOUND!!!");
+        console.log(g.toString());
+        console.log({ rotation, flip });
+
+        const target = g
+          .sparseCells()
+          .find((n) => n.value !== None && n.value.id === targetId)!;
+
+        return `${target.x},${target.y}`;
+      }
+    }
+  }
+
+  throw "this shalt not happen";
 };
