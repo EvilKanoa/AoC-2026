@@ -1,4 +1,10 @@
-import type { Solver, Tuple, Tuple3 } from "shared";
+import {
+  keyBy,
+  SparseGrid,
+  type Solver,
+  type Tuple,
+  type Tuple3,
+} from "shared";
 
 // \--- Day 6: Obscured Airfield ---
 // ---------------------------------
@@ -38,6 +44,7 @@ import type { Solver, Tuple, Tuple3 } from "shared";
 type Node = {
   id: number;
   edges: Set<number>;
+  position?: Tuple<number>;
 };
 
 type Graph = Map<number, Node>;
@@ -92,6 +99,27 @@ export const partA: Solver = (lines: string[]) => {
   return graph.values().next().value!.id;
 };
 
+const None = Symbol();
+
+const DIRECTIONS = {
+  up: [0, -1],
+  right: [1, 0],
+  down: [0, 1],
+  left: [-1, 0],
+} as const;
+type Direction = keyof typeof DIRECTIONS;
+const moveOnce = (start: Tuple<number>, d: Direction): Tuple<number> => [
+  start[0] + DIRECTIONS[d][0],
+  start[1] + DIRECTIONS[d][1],
+];
+const move = (start: Tuple<number>, ...ds: Direction[]): Tuple<number> => {
+  let pos = start;
+  for (const d of ds) {
+    pos = moveOnce(pos, d);
+  }
+  return pos;
+};
+
 export const partB = (
   lines: string[],
   startPositions: Tuple3<Tuple<number>> = [
@@ -101,5 +129,202 @@ export const partB = (
   ],
   targetId = 2026,
 ) => {
+  // 1. use part 1 logic to build a 2d sparse grid of raw positions
+  //    a. find center using part 1, keep/remember all nodes though
+  //    b. build out bf using edges, arbitrary rotation assumed
+  //    c. results in a center at 0,0, arbitrary rotation, arbitrary reflection of the intended map.
+  // 2. use each of the 3 known points to solve for each of the unknown properties (translate, rotate, reflect).
+  // 3. ???
+  // 4. profit, ez
+
+  // actually for 4 track rings
+
+  let graph = parseGraph(lines);
+  const rings: number[][] = [];
+  // just keep removing the outer ring until we're only left with one node
+  while (graph.size > 1) {
+    const ring = [...graph.values()].filter((n) => n.edges.size < 4);
+    rings.push(ring.map((n) => n.id));
+    ring.forEach((n) => removeNode(graph, n.id));
+  }
+  rings.push([graph.values().next().value!.id]);
+
+  const grid = new SparseGrid<Node | typeof None>(None, (n) =>
+    n === None ? "." : ` [${n.id}] `,
+  );
+  // rebuild graph to reset edges
+  graph = parseGraph(lines);
+  const place = (p: Tuple<number>, idOrNode: number | Node) => {
+    const node = typeof idOrNode === "number" ? graph.get(idOrNode)! : idOrNode;
+    grid.set(p[0], p[1], node);
+    node.position = p;
+  };
+  // now rebuild from the center ring?
+  while (rings.length) {
+    const ring = rings.pop()!;
+
+    // case 1: center only
+    if (ring.length === 1) {
+      place([0, 0], ring[0]);
+      continue;
+    }
+
+    const [edges, corners] = ring
+      .map((id) => graph.get(id)!)
+      .reduce(
+        ([edges, corners], n) => {
+          if ([...n.edges].some((e) => graph.get(e)!.position != null)) {
+            edges.push(n);
+          } else {
+            corners.push(n);
+          }
+          return [edges, corners];
+        },
+        [[], []] as Tuple<Node[]>,
+      );
+    const ringSet = new Set(ring);
+
+    // case 2: innermost ring
+    if (ring.length === 8) {
+      // place first edge up
+      const top = edges[0];
+      place(move([0, 0], "up"), top);
+      // place top right corner
+      const topRight = corners.find((c) => c.edges.has(top.id))!;
+      place(move(top.position!, "right"), topRight);
+      // place right edge
+      const right = edges.find(
+        (e) => e.position == null && topRight.edges.has(e.id),
+      )!;
+      place(move([0, 0], "right"), right);
+      // place bottom right corner
+      const bottomRight = corners.find(
+        (c) => c.position == null && right.edges.has(c.id),
+      )!;
+      place(move(right.position!, "down"), bottomRight);
+      // place bottom edge
+      const bottom = edges.find(
+        (e) => e.position == null && bottomRight.edges.has(e.id),
+      )!;
+      place(move([0, 0], "down"), bottom);
+      // place bottom left corner
+      const bottomLeft = corners.find(
+        (c) => c.position == null && bottom.edges.has(c.id),
+      )!;
+      place(move(bottom.position!, "left"), bottomLeft);
+      // place left edge
+      const left = edges.find((e) => e.position == null)!;
+      place(move([0, 0], "left"), left);
+      // place top left corner
+      const topLeft = corners.find((c) => c.position == null)!;
+      place(move(left.position!, "up"), topLeft);
+      continue;
+    }
+
+    // case 3: remaining rings
+    while (edges.length) {
+      const edge = edges.pop()!;
+      const p = graph.get(
+        [...edge.edges].find(
+          (e) => !ringSet.has(e) && graph.get(e)!.position != null,
+        )!,
+      )! as Required<Node>;
+      // find the open direction and place it
+      const up = [p.position[0], p.position[1] - 1];
+      const right = [p.position[0] + 1, p.position[1]];
+      const down = [p.position[0], p.position[1] + 1];
+      const left = [p.position[0] - 1, p.position[1]];
+      const available = [up, right, down, left].find(
+        (coord) => !grid.has(coord[0], coord[1]),
+      ) as Tuple<number>;
+      place(available, edge);
+    }
+
+    // place corners now
+    corners
+      .map(
+        (c) =>
+          [
+            c,
+            [...c.edges].filter(
+              (e) => graph.get(e)!.position != null,
+            ) as Tuple<number>,
+          ] as const,
+      )
+      .forEach(([c, refs]) => {
+        const pairs = [
+          [refs[0], refs[1]],
+          [refs[1], refs[0]],
+        ] as const;
+
+        const topLeftInfo = pairs.find(([down, right]) => {
+          const test = grid.get(
+            ...move(graph.get(down)!.position!, "right", "up"),
+          );
+          return (
+            test !== None &&
+            test.id === right &&
+            !grid.has(...move(graph.get(down)!.position!, "up"))
+          );
+        });
+        if (topLeftInfo) {
+          place(move(graph.get(topLeftInfo[0])!.position!, "up"), c);
+          return;
+        }
+
+        const topRightInfo = pairs.find(([down, left]) => {
+          const test = grid.get(
+            ...move(graph.get(down)!.position!, "left", "up"),
+          );
+          return (
+            test !== None &&
+            test.id === left &&
+            !grid.has(...move(graph.get(down)!.position!, "up"))
+          );
+        });
+        if (topRightInfo) {
+          place(move(graph.get(topRightInfo[0])!.position!, "up"), c);
+          return;
+        }
+
+        const bottomLeftInfo = pairs.find(([up, right]) => {
+          const test = grid.get(
+            ...move(graph.get(up)!.position!, "right", "down"),
+          );
+          return (
+            test !== None &&
+            test.id === right &&
+            !grid.has(...move(graph.get(up)!.position!, "down"))
+          );
+        });
+        if (bottomLeftInfo) {
+          place(move(graph.get(bottomLeftInfo[0])!.position!, "down"), c);
+          return;
+        }
+
+        const bottomRightInfo = pairs.find(([up, left]) => {
+          const test = grid.get(
+            ...move(graph.get(up)!.position!, "left", "down"),
+          );
+          return (
+            test !== None &&
+            test.id === left &&
+            !grid.has(...move(graph.get(up)!.position!, "down"))
+          );
+        });
+        if (bottomRightInfo) {
+          place(move(graph.get(bottomRightInfo[0])!.position!, "down"), c);
+          return;
+        }
+
+        throw "this shant happen";
+      });
+  }
+
+  // NOW: use known points to solve grid
+  // 1. use node ID 1 position to find translation
+  // 2. use node ID 2 position to find reflection
+  // 3. use node ID 3 position to find rotation
+
   return "";
 };

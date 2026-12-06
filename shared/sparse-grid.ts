@@ -1,3 +1,5 @@
+import { Tuple } from "./tuple";
+
 /**
  * Represents a coordinate pair as an x, y string.
  */
@@ -30,18 +32,18 @@ export class SparseGrid<T> {
     charParser: (char: string) => T,
     defaultValurOrFactory: T | DefaultFn<T>,
     valueToStringFn?: ValueToStringFn<T>,
-    toStringPadding?: number
+    toStringPadding?: number,
   ): SparseGrid<T> => {
     const grid = new SparseGrid<T>(
       defaultValurOrFactory,
       valueToStringFn,
-      toStringPadding
+      toStringPadding,
     );
 
     lines.forEach((line, y) =>
       [...line].forEach((c, x) => {
         grid.set(x, y, charParser(c));
-      })
+      }),
     );
 
     return grid;
@@ -56,7 +58,7 @@ export class SparseGrid<T> {
   constructor(
     defaultValueOrFactory: T | DefaultFn<T>,
     valueToStringFn: ValueToStringFn<T> = (value) => `${value}`,
-    toStringPadding = 1
+    toStringPadding = 1,
   ) {
     this._valueToString = valueToStringFn;
     this._toStringPadding = toStringPadding;
@@ -138,7 +140,7 @@ export class SparseGrid<T> {
       [x, y].forEach((c, idx) => {
         extents[idx][0] = Math.min(c, extents[idx][0]);
         extents[idx][1] = Math.max(c, extents[idx][1]);
-      })
+      }),
     );
     extents.forEach((extent) => {
       extent[0] = extent[0] - padding;
@@ -162,7 +164,7 @@ export class SparseGrid<T> {
 
   eachCell = (
     cb: (x: number, y: number, value: T) => void,
-    padding: number = 0
+    padding: number = 0,
   ) => {
     const extents = this.extents(padding);
 
@@ -225,7 +227,7 @@ export class SparseGrid<T> {
     checkX: number,
     checkY: number,
     dist = 1,
-    diagonal = true
+    diagonal = true,
   ): GridCell<T>[] => {
     const cells = [] as GridCell<T>[];
     for (let y = checkY - dist; y <= checkY + dist; y++) {
@@ -273,7 +275,7 @@ export class SparseGrid<T> {
 
         return acc;
       },
-      [undefined, Number.MIN_SAFE_INTEGER]
+      [undefined, Number.MIN_SAFE_INTEGER],
     )[0]!;
 
     this.remove(cell.x, cell.y);
@@ -281,11 +283,30 @@ export class SparseGrid<T> {
     return cell;
   };
 
+  transformBy = (
+    transformFn: (pos: Tuple<number>) => Tuple<number>,
+    clone = false,
+  ) => {
+    const cells = this.sparseCells();
+    const grid = clone
+      ? new SparseGrid(
+          this._default,
+          this._valueToString,
+          this._toStringPadding,
+        )
+      : this;
+
+    grid.clear();
+    cells.forEach(({ x, y, value }) => grid.set(...transformFn([x, y]), value));
+
+    return grid;
+  };
+
   clone = (): SparseGrid<T> => {
     const clone = new SparseGrid(
       this._default,
       this._valueToString,
-      this._toStringPadding
+      this._toStringPadding,
     );
 
     if (this._extents0Cache) {
