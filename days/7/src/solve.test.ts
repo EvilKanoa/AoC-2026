@@ -22,8 +22,20 @@ describe("part A", () => {
 
 describe("part B", () => {
   it("should pass", async () => {
-    expect(await partB(exampleInput.trim().split("\n"))).toEqual(
-      expectedOutputB,
-    );
+    expect(
+      await partB(
+        `A is at 0,0
+A is between A1 and A2
+AX is between A1 and A2
+A3 is between AX and A4
+A3 is between AY and A4
+AY is between B and M
+B is 10,-10 from C
+M is -20,+4 from N
+X is between C and N`
+          .trim()
+          .split("\n"),
+      ),
+    ).toEqual("5,3");
   });
 });

@@ -8,6 +8,10 @@ type MemoFunc<Arguments extends unknown[], Result> = (
 
 type UpdateFunc<Result> = (source: Map<string, Result>) => void;
 
+type CacheSaveFunc<Result> = (key: string, result: Result) => void;
+
+type CacheSkipFunc<Result> = (key: string, result: Result) => boolean;
+
 interface MemoizedExtra<Result> {
   [MEMO_KEY_CACHE]: Map<string, Result>;
   [MEMO_KEY_UPDATE]: UpdateFunc<Result>;
@@ -39,10 +43,28 @@ export type Memoized<Arguments extends unknown[], Result> = MemoFunc<
 export const memoize = <Arguments extends unknown[], Result>(
   func: MemoFunc<Arguments, Result>,
   keyFunc: (args: Arguments) => string = JSON.stringify,
-  captureStats = false
+  captureStats = false,
+  onCache?: CacheSaveFunc<Result>,
+  skipCache?: CacheSkipFunc<Result>,
 ): Memoized<Arguments, Result> => {
   const cache = new Map<string, Result>();
   const stats = { hits: 0, misses: 0 };
+
+  if (onCache != null) {
+    const originalSet = cache.set;
+    cache.set = (key, value) => {
+      onCache(key, value);
+      return originalSet.apply(cache, [key, value]);
+    };
+  }
+
+  if (skipCache != null) {
+    const originalSet = cache.set;
+    cache.set = (key, value) => {
+      if (skipCache(key, value)) return cache;
+      return originalSet.apply(cache, [key, value]);
+    };
+  }
 
   const memoized = (
     captureStats

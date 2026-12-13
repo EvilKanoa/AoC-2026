@@ -1,4 +1,10 @@
-import { MEMO_KEY_STATS, memoize, type Solver, type Tuple } from "shared";
+import {
+  MEMO_KEY_STATS,
+  memoize,
+  SparseGrid,
+  type Solver,
+  type Tuple,
+} from "shared";
 
 // \--- Day 7: Lava Flows ---
 // --------------------------
@@ -128,20 +134,47 @@ export const partB = (lines: string[]) => {
     instr[i.id] = [...(instr[i.id] ?? []), i];
   };
 
-  // add inverse mappings for offset
+  // add duplicated betweens as 0,0 offsets (if X between A and B, and Y between A and B, then X is same as Y)
+  const betweenTable: Record<string, Set<string>> = {};
   Object.values(instr)
     .flat()
-    .filter((i) => i.t === "offset")
-    .forEach(({ id, from, offset }) => {
-      add({
-        id: from,
-        t: "offset",
-        from: id,
-        offset: [-offset[0], -offset[1]],
-      });
+    .filter((i) => i.t === "between")
+    .forEach(({ id, between }) => {
+      const k = between.toSorted().join(",");
+      if (!(k in betweenTable)) {
+        betweenTable[k] = new Set();
+      }
+      betweenTable[k].add(id);
+    });
+  for (const k in betweenTable) {
+    if (betweenTable[k].size <= 1) continue;
+    const shared = [...betweenTable[k]];
+    const from = shared[0];
+    for (let i = 1; i < shared.length; i++) {
+      add({ id: shared[i], t: "offset", offset: [0, 0], from });
+    }
+  }
+
+  // add duplicated betweens as 0,0 offsets (if X is between A1 and B, and X is also between A2 and B, then A1 is same as A2)
+  Object.values(instr)
+    .flat()
+    .filter((i) => i.t === "between")
+    .forEach((i) => {
+      instr[i.id]
+        .filter((o) => o.t === "between")
+        .filter((o) => o !== i)
+        .forEach((o) => {
+          for (const p of [0, 1])
+            for (const q of [0, 1]) {
+              const a1 = i.between[1 - p],
+                a2 = o.between[1 - q];
+              if (i.between[p] === o.between[q] && a1 !== a2)
+                add({ id: a1, t: "offset", offset: [0, 0], from: a2 });
+            }
+        });
     });
 
-  // TODO: do we need inverse between mappings? how does that work?
+  // add inverse-like mappings for between, along mappings
   Object.values(instr)
     .flat()
     .filter((i) => i.t === "between")
@@ -157,6 +190,48 @@ export const partB = (lines: string[]) => {
         along: [between[0], id],
       });
     });
+
+  // add inverse mappings for offset
+  Object.values(instr)
+    .flat()
+    .filter((i) => i.t === "offset")
+    .forEach(({ id, from, offset }) => {
+      add({
+        id: from,
+        t: "offset",
+        from: id,
+        offset: [-offset[0], -offset[1]],
+      });
+    });
+
+  const hasOffset = (id: string, from: string) =>
+    instr[id].some((o) => o.t === "offset" && o.from === from);
+  let added = false;
+  do {
+    added = false;
+    Object.values(instr)
+      .flat()
+      .filter((i) => i.t === "between")
+      .forEach(({ id: m1, between: [a1, b1] }) => {
+        const na = instr[a1].filter((o) => o.t === "offset");
+        const nb = instr[b1].filter((o) => o.t === "offset");
+        for (const oa of na) {
+          for (const ob of nb) {
+            const k = [oa.from, ob.from].toSorted().join(",");
+            for (const m2 of betweenTable[k] ?? []) {
+              if (m2 === m1 || hasOffset(m1, m2)) continue;
+              const v: Tuple<number> = [
+                (oa.offset[0] + ob.offset[0]) / 2,
+                (oa.offset[1] + ob.offset[1]) / 2,
+              ];
+              added = true;
+              add({ id: m1, t: "offset", offset: v, from: m2 });
+              add({ id: m2, t: "offset", offset: [-v[0], -v[1]], from: m1 });
+            }
+          }
+        }
+      });
+  } while (added);
 
   // prioritize const -> offset -> between
   const p = ["const", "offset", "between", "along"];
@@ -185,9 +260,9 @@ export const partB = (lines: string[]) => {
           return [(i1[0] + i2[0]) / 2, (i1[1] + i2[1]) / 2];
         }
         if (i.t === "along") {
-          const [i1, i2] = i.along.map((a) => get(a, nowSeen));
-          if (i1 == null || i2 == null) continue;
-          return [i2[0] * 2 - i1[0], i2[1] * 2 - i1[1]];
+          const [a, b] = i.along.map((a) => get(a, nowSeen));
+          if (a == null || b == null) continue;
+          return [b[0] * 2 - a[0], b[1] * 2 - a[1]];
         }
       }
 
@@ -195,10 +270,10 @@ export const partB = (lines: string[]) => {
     },
     (args) => args[0],
     true,
+    undefined,
+    // dont cache nulls
+    (_, result) => result == null,
   );
 
-  const result = get("X");
-  console.log(result);
-  console.log(get[MEMO_KEY_STATS]);
-  return result?.join(",");
+  return get("X")?.join(",");
 };
