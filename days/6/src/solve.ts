@@ -228,22 +228,38 @@ export const partB = (
     }
 
     // case 3: remaining rings
-    while (edges.length) {
-      const edge = edges.pop()!;
-      const p = graph.get(
+    const neighbours = (p: Tuple<number>): Tuple<number>[] => [
+      move(p, "up"),
+      move(p, "right"),
+      move(p, "down"),
+      move(p, "left"),
+    ];
+    const fits = (node: Node, c: Tuple<number>) =>
+      !grid.has(c[0], c[1]) &&
+      neighbours(c).every(([x, y]) => {
+        const v = grid.get(x, y);
+        return v === None || node.edges.has(v.id);
+      });
+    const pending = [...edges];
+    while (pending.length) {
+      const i = pending.findIndex((edge) => {
+        const inner = graph.get(
+          [...edge.edges].find(
+            (e) => !ringSet.has(e) && graph.get(e)!.position != null,
+          )!,
+        )!;
+        return (
+          neighbours(inner.position!).filter((c) => fits(edge, c)).length === 1
+        );
+      });
+      if (i === -1) throw "ambiguous edge placement";
+      const edge = pending.splice(i, 1)[0];
+      const inner = graph.get(
         [...edge.edges].find(
           (e) => !ringSet.has(e) && graph.get(e)!.position != null,
         )!,
-      )! as Required<Node>;
-      // find the open direction and place it
-      const up = [p.position[0], p.position[1] - 1];
-      const right = [p.position[0] + 1, p.position[1]];
-      const down = [p.position[0], p.position[1] + 1];
-      const left = [p.position[0] - 1, p.position[1]];
-      const available = [up, right, down, left].find(
-        (coord) => !grid.has(coord[0], coord[1]),
-      ) as Tuple<number>;
-      place(available, edge);
+      )!;
+      place(neighbours(inner.position!).find((c) => fits(edge, c))!, edge);
     }
 
     // place corners now
